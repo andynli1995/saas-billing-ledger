@@ -153,6 +153,15 @@ class PaymentService:
         invoice_service = InvoiceService(self.db)
         invoice_service.mark_invoice_paid(payment_attempt.invoice_id)
 
+        # Create webhook event
+        from services.webhook_service import WebhookService
+
+        webhook_service = WebhookService(self.db)
+        webhook_service.create_webhook_event(
+            event_type=WebhookEventType.PAYMENT_SUCCEEDED,
+            payment_attempt_id=payment_attempt.id,
+        )
+
         self.db.flush()
         return payment_attempt
 
@@ -198,6 +207,15 @@ class PaymentService:
 
         invoice_service = InvoiceService(self.db)
         invoice_service.mark_invoice_failed(payment_attempt.invoice_id)
+
+        # Create webhook event
+        from services.webhook_service import WebhookService
+
+        webhook_service = WebhookService(self.db)
+        webhook_service.create_webhook_event(
+            event_type=WebhookEventType.PAYMENT_FAILED,
+            payment_attempt_id=payment_attempt.id,
+        )
 
         self.db.flush()
         return payment_attempt

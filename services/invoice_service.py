@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from domain.invoice import Invoice, InvoiceStatus
 from domain.ledger import LedgerEntry, LedgerEntryType
+from domain.webhook import WebhookEventType
 
 
 class InvoiceService:
@@ -114,6 +115,15 @@ class InvoiceService:
         )
         self.db.add(ledger_entry)
 
+        # Create webhook event
+        from services.webhook_service import WebhookService
+
+        webhook_service = WebhookService(self.db)
+        webhook_service.create_webhook_event(
+            event_type=WebhookEventType.INVOICE_ISSUED,
+            invoice_id=invoice.id,
+        )
+
         self.db.flush()
         return invoice
 
@@ -158,6 +168,15 @@ class InvoiceService:
         )
         self.db.add(ledger_entry)
 
+        # Create webhook event
+        from services.webhook_service import WebhookService
+
+        webhook_service = WebhookService(self.db)
+        webhook_service.create_webhook_event(
+            event_type=WebhookEventType.INVOICE_PAID,
+            invoice_id=invoice.id,
+        )
+
         self.db.flush()
         return invoice
 
@@ -184,6 +203,16 @@ class InvoiceService:
             )
 
         invoice.transition_to(InvoiceStatus.FAILED)
+
+        # Create webhook event
+        from services.webhook_service import WebhookService
+
+        webhook_service = WebhookService(self.db)
+        webhook_service.create_webhook_event(
+            event_type=WebhookEventType.INVOICE_FAILED,
+            invoice_id=invoice.id,
+        )
+
         self.db.flush()
         return invoice
 
@@ -226,6 +255,15 @@ class InvoiceService:
             description=f"Invoice {invoice.invoice_number} voided",
         )
         self.db.add(ledger_entry)
+
+        # Create webhook event
+        from services.webhook_service import WebhookService
+
+        webhook_service = WebhookService(self.db)
+        webhook_service.create_webhook_event(
+            event_type=WebhookEventType.INVOICE_VOIDED,
+            invoice_id=invoice.id,
+        )
 
         self.db.flush()
         return invoice
