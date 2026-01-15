@@ -11,6 +11,13 @@ from alembic import context
 from infra.database import Base
 from infra.config import settings
 
+# Import all domain models so Alembic can detect them
+from domain.organization import Organization, BillingAccount
+from domain.invoice import Invoice
+from domain.ledger import LedgerEntry
+from domain.payment import PaymentAttempt
+from domain.webhook import WebhookEvent
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
