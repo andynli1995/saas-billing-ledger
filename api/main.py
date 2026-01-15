@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from api import invoices, ledger, organizations, payments
 from infra.config import settings
 
 app = FastAPI(
@@ -10,6 +11,12 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.debug,
 )
+
+# Register routers
+app.include_router(organizations.router)
+app.include_router(invoices.router)
+app.include_router(payments.router)
+app.include_router(ledger.router)
 
 
 @app.get("/health")
