@@ -66,6 +66,104 @@ class TestPaymentService:
         assert payment1.id == payment2.id
         assert payment1.idempotency_key == payment2.idempotency_key
 
+    def test_idempotency_rejects_different_invoice(self, db_session, billing_account):
+        """Idempotency key with different invoice_id raises error."""
+        invoice1 = Invoice(
+            billing_account_id=billing_account.id,
+            invoice_number="INV-008",
+            amount=Decimal("100.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        invoice2 = Invoice(
+            billing_account_id=billing_account.id,
+            invoice_number="INV-009",
+            amount=Decimal("100.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        db_session.add(invoice1)
+        db_session.add(invoice2)
+        db_session.commit()
+
+        service = PaymentService(db_session)
+        service.create_payment_attempt(
+            billing_account_id=billing_account.id,
+            invoice_id=invoice1.id,
+            amount=Decimal("100.00"),
+            idempotency_key="test-key-8",
+        )
+        db_session.commit()
+
+        # Retry with different invoice
+        with pytest.raises(ValueError, match="already used for invoice"):
+            service.create_payment_attempt(
+                billing_account_id=billing_account.id,
+                invoice_id=invoice2.id,
+                amount=Decimal("100.00"),
+                idempotency_key="test-key-8",
+            )
+
+    def test_idempotency_rejects_different_amount(self, db_session, billing_account):
+        """Idempotency key with different amount raises error."""
+        invoice = Invoice(
+            billing_account_id=billing_account.id,
+            invoice_number="INV-010",
+            amount=Decimal("100.00"),
+            status=InvoiceStatus.ISSUED,
+        )
+        db_session.add(invoice)
+        db_session.commit()
+
+        service = PaymentService(db_session)
+        service.create_payment_attempt(
+            billing_account_id=billing_account.id,
+            invoice_id=invoice.id,
+            amount=Decimal("100.00"),
+            idempotency_key="test-key-9",
+        )
+        db_session.commit()
+
+        # Retry with same idempotency key but different amount
+        # The idempotency check catches this before invoice validation runs
+        with pytest.raises(ValueError, match="already used for amount"):
+            service.create_payment_attempt(
+                billing_account_id=billing_account.id,
+                invoice_id=invoice.id,
+                amount=Decimal("200.00"),  # Different from original attempt
+                idempotency_key="test-key-9",
+            )
+
+    def test_idempotency_rejects_different_currency(self, db_session, billing_account):
+        """Idempotency key with different currency raises error."""
+        invoice = Invoice(
+            billing_account_id=billing_account.id,
+            invoice_number="INV-011",
+            amount=Decimal("100.00"),
+            currency="USD",
+            status=InvoiceStatus.ISSUED,
+        )
+        db_session.add(invoice)
+        db_session.commit()
+
+        service = PaymentService(db_session)
+        service.create_payment_attempt(
+            billing_account_id=billing_account.id,
+            invoice_id=invoice.id,
+            amount=Decimal("100.00"),
+            idempotency_key="test-key-10",
+            currency="USD",
+        )
+        db_session.commit()
+
+        # Retry with different currency
+        with pytest.raises(ValueError, match="already used for currency"):
+            service.create_payment_attempt(
+                billing_account_id=billing_account.id,
+                invoice_id=invoice.id,
+                amount=Decimal("100.00"),
+                idempotency_key="test-key-10",
+                currency="EUR",  # Different currency
+            )
+
     def test_payment_amount_mismatch_fails(self, db_session, billing_account):
         """Payment amount must match invoice amount."""
         invoice = Invoice(
