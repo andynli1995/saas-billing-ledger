@@ -65,6 +65,23 @@ class PaymentService:
             .first()
         )
         if existing:
+            # Validate that request parameters match the existing attempt
+            # This ensures idempotency only works for identical requests
+            if existing.invoice_id != invoice_id:
+                raise ValueError(
+                    f"Idempotency key {idempotency_key} already used for invoice {existing.invoice_id}, "
+                    f"but request specifies invoice {invoice_id}"
+                )
+            if existing.amount != amount:
+                raise ValueError(
+                    f"Idempotency key {idempotency_key} already used for amount {existing.amount}, "
+                    f"but request specifies amount {amount}"
+                )
+            if existing.currency != currency:
+                raise ValueError(
+                    f"Idempotency key {idempotency_key} already used for currency {existing.currency}, "
+                    f"but request specifies currency {currency}"
+                )
             return existing
 
         # Validate invoice
